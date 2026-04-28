@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>RCR Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes pulse-red {
+            0%, 100% { fill: #ef4444; opacity: 1; }
+            50% { fill: #7f1d1d; opacity: 0.8; }
+        }
+        .animate-alert { animation: pulse-red 1s infinite; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white p-10">
+
+    <div id="audioGate" onclick="unlockAudio()" class="bg-red-600 text-white p-4 text-center font-bold cursor-pointer mb-6 rounded-xl shadow-xl animate-pulse">
+        🔊 CLICK HERE TO ENABLE EMERGENCY AUDIO
+    </div>
+
+    <div class="flex justify-between items-center mb-8">
+        <h1 class="text-3xl font-bold text-red-500">Security Control Center</h1>
+        <div class="flex gap-3">
+            <button onclick="playSiren()" class="text-xs bg-slate-800 px-3 py-2 rounded-xl border border-slate-700 hover:bg-slate-700 transition-all">
+                Test Sound
+            </button>
+            <button onclick="clearSystem()" class="text-xs bg-green-600 px-4 py-2 rounded-xl font-bold hover:bg-green-500 shadow-lg transition-all">
+                Clear All Alerts
+            </button>
+        </div>
+    </div>
+
+    <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 mb-8 shadow-2xl">
+        <h2 class="text-blue-400 text-xs font-bold uppercase tracking-widest mb-4 font-mono">📍 Live Tactical Situation Map</h2>
+        <div class="flex justify-center bg-slate-950 p-4 rounded-xl border border-slate-800">
+            <svg viewBox="0 0 400 180" class="w-full max-w-2xl">
+                <rect id="map-sector-alpha" x="40" y="30" width="140" height="120" fill="#1e293b" stroke="#334155" stroke-width="2" rx="8" />
+                <text x="65" y="95" fill="#94a3b8" font-size="12" font-weight="bold" class="pointer-events-none">SECTOR ALPHA</text>
+                
+                <rect x="220" y="30" width="140" height="120" fill="#064e3b" stroke="#059669" stroke-width="2" rx="8" />
+                <text x="250" y="95" fill="#6ee7b7" font-size="12" font-weight="bold" class="pointer-events-none">SAFE ZONE B</text>
+                
+                <line x1="180" y1="90" x2="220" y2="90" stroke="#334155" stroke-dasharray="4" />
+            </svg>
+        </div>
+    </div>
+    
+    <div class="grid grid-cols-1 gap-4" id="alertContainer">
+        <p class="text-slate-500 italic">Listening for alerts...</p>
+    </div>
+
+    <audio id="sirenSound" preload="auto">
+        <source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg">
+    </audio>
+
+    <script>
+        let lastAlertCount = 0;
+        const siren = document.getElementById('sirenSound');
+
+        function playSiren() {
+            siren.currentTime = 0; 
+            siren.play();
+        }
+
+        function unlockAudio() {
+            playSiren(); 
+            document.getElementById('audioGate').style.display = 'none';
+        }
+
+        async function clearSystem() {
+            if(confirm("Are you sure you want to clear all active alerts?")) {
+                try {
+                    await fetch('http://127.0.0.1:8000/clear', { method: 'POST' });
+                    lastAlertCount = 0;
+                    resetMap(); // Reset the map color
+                    renderAlerts([]);
+                } catch (e) {
+                    alert("Server error.");
+                }
+            }
+        }
+
+        function resetMap() {
+            const sector = document.getElementById('map-sector-alpha');
+            sector.setAttribute('fill', '#1e293b');
+            sector.classList.remove('animate-alert');
+        }
+
+        async function fetchAlerts() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/admin/alerts');
+                const alerts = await response.json();
+                
+                if (alerts.length === 0 && lastAlertCount > 0) {
+                    lastAlertCount = 0;
+                    resetMap();
+                    renderAlerts([]);
+                }
+
+                if (alerts.length > lastAlertCount) {
+                    if (lastAlertCount !== 0) { playSiren(); }
+                    
+                    // TRIGGER MAP RED ALERT
+                    const sector = document.getElementById('map-sector-alpha');
+                    sector.classList.add('animate-alert');
+                    
+                    lastAlertCount = alerts.length;
+                    renderAlerts(alerts);
+                }
+            } catch (e) {
+                console.log("Backend offline...");
+            }
+        }
+
+        function renderAlerts(alerts) {
+            const container = document.getElementById('alertContainer');
+            if (alerts.length === 0) {
+                container.innerHTML = '<p class="text-slate-500 italic">Listening for alerts...</p>';
+                return;
+            }
+            container.innerHTML = ""; 
+            
+            [...alerts].reverse().forEach(alert => { 
+                container.innerHTML += `
+                    <div class="bg-slate-800 p-5 rounded-2xl border-l-8 border-red-600 shadow-2xl mb-4">
+                        <div class="flex justify-between mb-2">
+                            <span class="font-black text-xl tracking-tight uppercase">${alert.type}</span>
+                            <span class="text-slate-500 font-mono text-xs">${alert.time}</span>
+                        </div>
+                        <div class="bg-red-500/10 inline-block px-3 py-1 rounded-full mb-4">
+                            <p class="text-red-500 font-black text-xs uppercase">Risk Score: ${alert.score}/10</p>
+                        </div>
+                        
+                        <div class="bg-blue-500/10 border border-blue-500/30 p-4 rounded-xl">
+                            <p class="text-blue-400 text-[10px] font-bold uppercase tracking-widest mb-1 font-mono">🤖 Google Gemini Protocol</p>
+                            <p class="text-slate-200 text-sm italic leading-relaxed">"${alert.advice}"</p>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        setInterval(fetchAlerts, 2000);
+    </script>
+</body>
+</html>
