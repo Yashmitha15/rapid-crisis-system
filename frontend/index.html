@@ -41,28 +41,37 @@
         </div>
     </main>
 
-    <script>
-     const btn = document.getElementById('panicButton');
-const box = document.getElementById('alertBox');
-const summaryText = document.getElementById('aiSummary');
+   <script>
+    const btn = document.getElementById('panicButton');
+    const box = document.getElementById('alertBox');
+    const summaryText = document.getElementById('aiSummary');
 
-btn.onclick = async function() {
-    // 1. Show the alert box immediately
-    box.classList.remove('hidden');
-    
-    // 2. Call the Python Backend
-    try {
-        const response = await fetch('https://rapid-crisis-system.onrender.com/trigger', {
-            method: 'POST'
-        });
-        const data = await response.json();
+    btn.onclick = async function() {
+        // 1. Show the alert box and change button state
+        box.classList.remove('hidden');
+        summaryText.innerText = "Connecting to AI Command...";
         
-        // 3. Display the AI response from the Backend
-        summaryText.innerText = data.message + " (Risk Score: " + data.ai_risk_score + "/10)";
-    } catch (error) {
-        summaryText.innerText = "Error connecting to backend server.";
-    }
-};
-    </script>
+        // 2. Call the Python Backend on Render
+        try {
+            const response = await fetch('https://rapid-crisis-system.onrender.com/panic', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ user_id: "Guest-101" }) // Sending required data
+            });
+            
+            const data = await response.json();
+            
+            // 3. Display the AI response (advice and score)
+            // We use data.advice and data.score to match your backend
+            summaryText.innerText = data.advice + " (Risk Level: " + data.score + "/10)";
+            
+        } catch (error) {
+            summaryText.innerText = "System Offline. Check backend connection.";
+            console.error(error);
+        }
+    };
+</script>
 </body>
 </html>
