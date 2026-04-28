@@ -87,7 +87,7 @@
 
         async function fetchAlerts() {
             try {
-                const response = await fetch('http://127.0.0.1:8000/admin/alerts');
+                const response = await fetch('https://rapid-crisis-system.onrender.com/admin/alerts');
                 const alerts = await response.json();
                 
                 if (alerts.length === 0 && lastAlertCount > 0) {
